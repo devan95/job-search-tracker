@@ -131,11 +131,34 @@ a run: all equal gives that outcome; otherwise `Partial` if anything was read, e
 
 The service never creates, updates or closes a job or a listing. It returns the listings of each source so that S2.8 can import
 them, and S2.8 must act only on `Success` results (a `Failed` or `Partial` scan never closes or changes a job). Adapters are
-registered as `ISourceAdapter` services; `SourceAdapterRegistry` finds them by source type and rejects duplicates. No real
-adapter is registered yet (S2.4 to S2.6). The deterministic `FakeSourceAdapter` for tests is in the test project.
+registered as `ISourceAdapter` services; `SourceAdapterRegistry` finds them by source type and rejects duplicates. Greenhouse (S2.4,
+below) is the first real adapter; Lever and Ashby arrive with S2.5 and S2.6. The deterministic `FakeSourceAdapter` for tests is in the test project.
 
 The EF model check could not be run when this migration was written (no .NET SDK in the authoring workspace); the CI step
 "EF model matches migrations" is the verification.
+
+### Greenhouse adapter (Phase 2 S2.4)
+
+Code: `Sources/GreenhouseSourceAdapter.cs`, `BoardUrlParser.cs`, `UnsupportedSourceAdapter.cs`, `DescriptionText.cs`. The adapter reads the
+public board API `GET https://boards-api.greenhouse.io/v1/boards/{board}/jobs` through the named `HttpClient` `greenhouse` (25 s
+client timeout; the common path adds its own timeout and retry). No credentials are used. Each job maps to a listing: Greenhouse
+`id` is the external id (and must be a positive number), `requisition_id` the requisition id, `absolute_url` the source and apply
+URL (kept only when it is an http or https URL), `location.name` the location, `updated_at` and `first_published` the times. Work
+mode, department and description stay empty: nothing is guessed.
+
+Outcomes: a board with no jobs is `Success` with no listings; an unknown board (404), another HTTP error, a network error, a
+timeout, a payload over 5 MB, a response that is not JSON or has no `jobs` array, or a list in which no job has a usable id and
+title is `Failed` (429, 5xx, network errors and timeouts are `Retryable`); a board that reports more jobs than it returned, or has
+more than 5000 jobs, is `Partial`. Jobs without a usable id or title, and repeated ids, are counted in `ListingsRejected`. A
+missing board id is `NotChecked`; a board id that is not a plain token is `Unsupported` and no request is made.
+
+Descriptions are read lazily, one job at a time (`FetchDescriptionAsync`, exposed as the description endpoint in
+[api.md](api.md#employer-source-settings-board-test-and-job-description-phase-2-s23--s24)): HTML is turned into bounded plain text and
+never stored raw. The board test and the list never fetch them.
+
+Tests use deterministic synthetic payloads and a stub `HttpMessageHandler` (`StubHttp.cs`); no test uses the network, and no real
+provider sample is committed (the provider-terms review is still open, S2.4 D1). A live smoke test, if added later, must be opt-in and
+never run in CI.
 
 ## Tests
 

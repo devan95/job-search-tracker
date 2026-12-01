@@ -17,8 +17,16 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 });
 builder.Services.AddScoped<IDatabaseProbe, EfDatabaseProbe>();
 
-// Phase 2 source contract (S2.2). No real adapter is registered yet; S2.4 to S2.6 add ISourceAdapter registrations here.
+// Phase 2 source contract (S2.2). Greenhouse (S2.4) is the first real adapter; S2.5 and S2.6 add their ISourceAdapter registrations here.
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient(GreenhouseSourceAdapter.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(25);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("JobSearchTracker/1.0");
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
+builder.Services.AddSingleton<GreenhouseSourceAdapter>();
+builder.Services.AddSingleton<ISourceAdapter>(services => services.GetRequiredService<GreenhouseSourceAdapter>());
 builder.Services.AddSingleton<SourceAdapterRegistry>();
 builder.Services.AddScoped(services => new SourceScanService(
     services.GetRequiredService<AppDbContext>(), services.GetRequiredService<TimeProvider>()));

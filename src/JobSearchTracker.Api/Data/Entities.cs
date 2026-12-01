@@ -33,7 +33,32 @@ public class Candidate
     public void Rename(string name) => Name = NameNormalizer.CleanDisplayName(name);
 }
 
-/// <summary>Canonical employer. Phase 1 stores only the name; website, career URL and ATS arrive in Phase 2.</summary>
+/// <summary>ATS types an employer can be configured with (S2.3 D1). Only <see cref="Other"/> has no board id.</summary>
+public static class AtsTypes
+{
+    public const string Greenhouse = SourceTypes.Greenhouse;
+    public const string Lever = SourceTypes.Lever;
+    public const string Ashby = SourceTypes.Ashby;
+    public const string Other = "other";
+
+    public static readonly IReadOnlyList<string> All = [Greenhouse, Lever, Ashby, Other];
+
+    /// <summary>ATS types that identify a board by a board id (a Greenhouse board token, a Lever site, an Ashby board name).</summary>
+    public static readonly IReadOnlyList<string> WithBoard = [Greenhouse, Lever, Ashby];
+}
+
+public static class EmployerLimits
+{
+    public const int Url = JobLimits.Url;
+    public const int AtsType = SourceScanLimits.SourceType;
+    public const int BoardId = 200;
+}
+
+/// <summary>
+/// Canonical employer: name, plus the optional website, career URL, ATS type and board id of Phase 2 S2.3 (all nullable).
+/// The career URL is where the user applies; the ATS type and board id only say how jobs can be read. They are kept apart, so an
+/// employer with only its own career site simply has no ATS type.
+/// </summary>
 public class Employer
 {
     private Employer() { }
@@ -47,12 +72,34 @@ public class Employer
     public Guid Id { get; private set; }
     public string Name { get; private set; } = null!;
     public string NormalizedName { get; private set; } = null!;
+
+    /// <summary>The employer's own website (http or https). Null when not set.</summary>
+    public string? Website { get; private set; }
+
+    /// <summary>Where the user applies and finds jobs on the employer's own site or board page. Null when not set.</summary>
+    public string? CareerUrl { get; private set; }
+
+    /// <summary>One of <see cref="AtsTypes"/>, or null when no ATS is configured (manual / Unsupported).</summary>
+    public string? AtsType { get; private set; }
+
+    /// <summary>The provider's board identifier. Only present with an ATS type that has boards.</summary>
+    public string? BoardId { get; private set; }
+
     public List<CompanyListEmployer> CompanyLists { get; } = [];
 
     public void Rename(string name)
     {
         Name = NameNormalizer.CleanDisplayName(name);
         NormalizedName = NameNormalizer.Normalize(name);
+    }
+
+    /// <summary>Replaces the four source fields. The caller validates; the database check constraints back it up.</summary>
+    public void SetSourceSettings(string? website, string? careerUrl, string? atsType, string? boardId)
+    {
+        Website = website;
+        CareerUrl = careerUrl;
+        AtsType = atsType;
+        BoardId = boardId;
     }
 }
 

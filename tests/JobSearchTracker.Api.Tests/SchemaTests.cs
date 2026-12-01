@@ -7,6 +7,7 @@ public class SchemaTests : DatabaseTestBase
     [
         "20261114120000_InitialDataModel", "20261117060000_AddJobs", "20261118040000_AddApplications",
         "20261118120000_AddRoleListsAndLocationSets", "20261123150000_AddSourceListingsAndScanRuns",
+        "20261125150000_AddEmployerSourceSettings",
     ];
 
     private static readonly string[] ExpectedUniqueIndexes =
@@ -87,9 +88,13 @@ public class SchemaTests : DatabaseTestBase
             "company_lists.LocationLabel character varying YES 200",
             "company_lists.Name character varying NO 200",
             "company_lists.NormalizedName character varying NO 200",
+            "employers.AtsType character varying YES 30",
+            "employers.BoardId character varying YES 200",
+            "employers.CareerUrl character varying YES 2000",
             "employers.Id uuid NO -",
             "employers.Name character varying NO 200",
             "employers.NormalizedName character varying NO 200",
+            "employers.Website character varying YES 2000",
             "job_status_history.ChangedAtUtc timestamp with time zone NO -",
             "job_status_history.FromStatus character varying YES 30",
             "job_status_history.Id uuid NO -",
@@ -250,6 +255,8 @@ public class SchemaTests : DatabaseTestBase
                 "CK_candidates_name_not_blank",
                 "CK_company_lists_default_work_modes_range",
                 "CK_company_lists_name_not_blank",
+                "CK_employers_ats_type_values",
+                "CK_employers_board_id_needs_ats",
                 "CK_employers_name_not_blank",
                 "CK_job_status_history_from_status_values",
                 "CK_job_status_history_to_status_values",
@@ -291,13 +298,13 @@ public class SchemaTests : DatabaseTestBase
     }
 
     [Fact]
-    public async Task Employers_and_profiles_still_store_no_website_career_ats_or_per_source_columns()
+    public async Task Only_employers_store_website_career_and_ats_columns_and_profiles_store_no_per_source_columns()
     {
-        // U3/U6 deferrals that Phase 2 has not delivered yet: S2.3 adds the employer fields and S2.9 the per-profile source
-        // toggles. The Phase 2 source tables (source_listings, scan_runs, source_outcomes) are the S2.1 additions.
+        // S2.3 added the employer fields (website, career URL, ATS type, board id). The per-profile source toggles are S2.9, so
+        // the list and profile tables must still have no website, career, ATS or source column.
         var deferred = await Db.QueryAsync(
             "SELECT table_name || '.' || column_name FROM information_schema.columns WHERE table_schema = 'public' " +
-            "AND table_name IN ('employers', 'company_lists', 'company_list_employers', 'search_profiles', 'search_profile_company_lists') " +
+            "AND table_name IN ('company_lists', 'company_list_employers', 'search_profiles', 'search_profile_company_lists') " +
             "AND (column_name ILIKE '%website%' OR column_name ILIKE '%career%' OR column_name ILIKE '%ats%' OR column_name ILIKE '%source%')",
             r => r.GetString(0));
 
