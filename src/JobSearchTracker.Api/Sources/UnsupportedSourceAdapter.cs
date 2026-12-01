@@ -1,3 +1,5 @@
+using JobSearchTracker.Api.Data;
+
 namespace JobSearchTracker.Api.Sources;
 
 /// <summary>

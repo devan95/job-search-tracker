@@ -128,7 +128,7 @@ public sealed class GreenhouseSourceAdapter(IHttpClientFactory httpClientFactory
                     return new ReadResult(null, TooLarge());
                 }
 
-                buffer.Write(chunk, 0, count);
+                await buffer.WriteAsync(chunk.AsMemory(0, count), ct);
             }
 
             return new ReadResult(buffer.ToArray(), null);
