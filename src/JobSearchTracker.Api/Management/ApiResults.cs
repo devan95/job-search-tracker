@@ -27,6 +27,9 @@ internal static class ApiResults
     public const string LocationSetInUseCode = "location_set_in_use";
     public const string DuplicateTitleCode = "duplicate_title";
     public const string DuplicateLocationCode = "duplicate_location";
+    public const string GreenhouseNotConfiguredCode = "greenhouse_not_configured";
+    public const string BoardJobNotFoundCode = "board_job_not_found";
+    public const string SourceUnavailableCode = "source_unavailable";
 
     public static IResult NotFound(string what, Guid id) =>
         Problem(StatusCodes.Status404NotFound, NotFoundCode, $"{what} not found", $"No {what.ToLowerInvariant()} with id {id} exists.");
@@ -36,6 +39,9 @@ internal static class ApiResults
 
     public static IResult Conflict(string code, string title, string detail, IDictionary<string, object?>? extra = null) =>
         Problem(StatusCodes.Status409Conflict, code, title, detail, extra);
+
+    public static IResult BadGateway(string code, string title, string detail) =>
+        Problem(StatusCodes.Status502BadGateway, code, title, detail);
 
     private static IResult Problem(int status, string code, string title, string detail, IDictionary<string, object?>? extra = null)
     {

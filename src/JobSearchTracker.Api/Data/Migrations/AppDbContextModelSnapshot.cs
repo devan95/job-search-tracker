@@ -223,6 +223,18 @@ namespace JobSearchTracker.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AtsType")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("BoardId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("CareerUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -233,6 +245,10 @@ namespace JobSearchTracker.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Website")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedName")
@@ -240,6 +256,10 @@ namespace JobSearchTracker.Api.Data.Migrations
 
                     b.ToTable("employers", null, t =>
                         {
+                            t.HasCheckConstraint("CK_employers_ats_type_values", "\"AtsType\" IS NULL OR \"AtsType\" IN ('greenhouse', 'lever', 'ashby', 'other')");
+
+                            t.HasCheckConstraint("CK_employers_board_id_needs_ats", "\"BoardId\" IS NULL OR \"AtsType\" IN ('greenhouse', 'lever', 'ashby')");
+
                             t.HasCheckConstraint("CK_employers_name_not_blank", "char_length(btrim(\"Name\")) > 0");
                         });
                 });

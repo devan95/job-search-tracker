@@ -8,7 +8,7 @@ Approved by the user on 2026-11-14 (decisions U1-U9, acceptance criteria AC1-AC9
 | Table | Purpose | Key columns |
 | --- | --- | --- |
 | `candidates` | Whoever the searches are for. No personal data beyond a display name. | `Id`, `Name` |
-| `employers` | Canonical employer (name only in Phase 1). | `Id`, `Name`, `NormalizedName` (unique) |
+| `employers` | Canonical employer (name only in Phase 1; website, career URL and ATS since Phase 2 S2.3). | `Id`, `Name`, `NormalizedName` (unique); S2.3: `Website`, `CareerUrl`, `AtsType`, `BoardId` |
 | `company_lists` | Named, reusable list of employers. | `Id`, `Name`, `NormalizedName` (unique), `LocationLabel` (nullable), `DefaultWorkModes` |
 | `company_list_employers` | Join: employers in a list. An employer can be in many lists. | PK (`CompanyListId`, `EmployerId`) |
 | `search_profiles` | A candidate's reusable search configuration. | `Id`, `CandidateId`, `Name`, `NormalizedName`, `WorkModes` (nullable), `CompanyMonitoringEnabled`, `BroadSearchEnabled`, `ProfileVersion` |
@@ -20,7 +20,7 @@ Approved by the user on 2026-11-14 (decisions U1-U9, acceptance criteria AC1-AC9
 | --- | --- | --- |
 | U1 | `LocationLabel` is nullable free text on `company_lists`. Location sets are deferred. | `company_lists.LocationLabel` |
 | U2 | Employer and list names are unique after normalization; profile names are unique per candidate. | Unique indexes (below) |
-| U3 | Employer stores only `Name` and `NormalizedName`. | `employers` has no website, career URL or ATS column |
+| U3 | Employer stores only `Name` and `NormalizedName`. Superseded by Phase 2 S2.3 (see "Employer source settings" below). | Phase 1 only |
 | U4 | `SearchProfile.WorkModes` overrides the defaults of every list the profile selects. `NULL` inherits list defaults; an empty set (`0`) is a different, explicit value. | `search_profiles.WorkModes` nullable int |
 | U5 | `CandidateId` is required; deleting a candidate that has profiles is restricted. | `search_profiles.CandidateId` FK `RESTRICT` |
 | U6 | Only two discovery-mode flags; no source catalog or per-source enablement. | `CompanyMonitoringEnabled`, `BroadSearchEnabled` |
@@ -239,6 +239,31 @@ Constraints that keep the data honest even without the code:
 
 The adapter contract and the common path that writes these tables are described in [development.md](development.md#source-adapter-contract-phase-2-s22).
 Importing listings into canonical jobs, matching and the lifecycle are S2.8; nothing in S2.1 or S2.2 changes a job.
+
+## Employer source settings (Phase 2 S2.3; decisions D1 and D2, approved 2026-11-23)
+
+Migration `20261125150000_AddEmployerSourceSettings` adds four nullable columns to `employers` and two check constraints. It adds
+no table (the model keeps nineteen) and changes no existing column, so every existing employer keeps working with all four `NULL`.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `Website` | varchar(2000), nullable | The employer's own website. |
+| `CareerUrl` | varchar(2000), nullable | Where the user applies: the employer's own career site or a board page. Kept apart from the ATS fields, so an employer with only its own site has no ATS type. |
+| `AtsType` | varchar(30), nullable | `greenhouse`, `lever`, `ashby` or `other`. `NULL` means no supported ATS (manual / Unsupported). |
+| `BoardId` | varchar(200), nullable | The provider's board name. Only with `greenhouse`, `lever` or `ashby`. |
+
+| ID | Decision | Where it shows |
+| --- | --- | --- |
+| D1 | Website, career URL, ATS type and board id are separate nullable employer fields. | The four columns above |
+| D2 | Only known board URL formats are parsed (see [api.md](api.md#employer-source-settings-board-test-and-job-description-phase-2-s23--s24)); an unknown format stays manual / Unsupported and no ATS is inferred from a host name. | `BoardUrlParser` in `Sources/`; not stored as a rule |
+
+| Constraint | Rule |
+| --- | --- |
+| `CK_employers_ats_type_values` | `AtsType` is `NULL` or one of `greenhouse`, `lever`, `ashby`, `other`. |
+| `CK_employers_board_id_needs_ats` | `BoardId` is `NULL` or `AtsType` is `greenhouse`, `lever` or `ashby`. |
+
+URL syntax (http or https, no credentials) and the board-id format are validated by the API, not by the database. The employer
+row stays the only place these settings live; no provider payload is stored (S2.1 D2).
 
 ## Deferred requirements (AC7)
 

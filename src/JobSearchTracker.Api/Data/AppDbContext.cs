@@ -43,10 +43,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<Employer>(b =>
         {
-            b.ToTable("employers", t => t.HasCheckConstraint("CK_employers_name_not_blank", "char_length(btrim(\"Name\")) > 0"));
+            b.ToTable("employers", t =>
+            {
+                t.HasCheckConstraint("CK_employers_name_not_blank", "char_length(btrim(\"Name\")) > 0");
+                t.HasCheckConstraint("CK_employers_ats_type_values", "\"AtsType\" IS NULL OR \"AtsType\" IN ('greenhouse', 'lever', 'ashby', 'other')");
+                t.HasCheckConstraint("CK_employers_board_id_needs_ats", "\"BoardId\" IS NULL OR \"AtsType\" IN ('greenhouse', 'lever', 'ashby')");
+            });
             b.HasKey(x => x.Id);
             b.Property(x => x.Name).IsRequired().HasMaxLength(NameNormalizer.MaxLength);
             b.Property(x => x.NormalizedName).IsRequired().HasMaxLength(NameNormalizer.MaxLength);
+            b.Property(x => x.Website).HasMaxLength(EmployerLimits.Url);
+            b.Property(x => x.CareerUrl).HasMaxLength(EmployerLimits.Url);
+            b.Property(x => x.AtsType).HasMaxLength(EmployerLimits.AtsType);
+            b.Property(x => x.BoardId).HasMaxLength(EmployerLimits.BoardId);
             b.HasIndex(x => x.NormalizedName).IsUnique();
         });
 

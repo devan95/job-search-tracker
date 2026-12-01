@@ -75,7 +75,8 @@ Work modes are arrays of `remote`, `onSite`, `hybrid` (case-insensitive on input
 | `GET /employers/{id}` | | |
 | `DELETE /employers/{id}` | | 409 `employer_in_company_list` while it is in any list |
 
-There is no employer rename or update in Phase 1.
+There is no employer rename in Phase 1. Since Phase 2 S2.3 the employer response also carries the optional `website`, `careerUrl`,
+`atsType` and `boardId` (all `null` until set); they are changed only through `PUT /employers/{id}/source-settings` (below).
 
 ### Company lists
 
@@ -330,6 +331,53 @@ No endpoint is added: these tables are written by the source common path (`Sourc
 S2.10 source status). The only visible change is that `DELETE /jobs/{id}` now also returns 409 `job_in_use` when a job has a
 source listing (the foreign key is RESTRICT, the same mapping as for applications). Outcome values on the wire, when later
 stories expose them, are `success`, `partial`, `failed`, `unsupported` and `notChecked`.
+
+### Employer source settings, board test and job description (Phase 2 S2.3 + S2.4)
+
+Where the user applies and how jobs can be read are kept apart. `careerUrl` is the employer's own career site or board page,
+and applying always happens there. `atsType` and `boardId` only say how a board can be read automatically; an employer with only
+its own career site has no ATS type and stays manual / Unsupported. Rules (S2.3 D1, D2): `atsType` is `greenhouse`, `lever`,
+`ashby` or `other`; `lever`, `ashby` and `greenhouse` need a `boardId`, `other` has none; only known board URL formats are parsed
+and a host name is never guessed to mean an ATS.
+
+| Method and path | Body | Notes |
+| --- | --- | --- |
+| `PUT /employers/{id}/source-settings` | `{ "website", "careerUrl", "atsType", "boardId" }` | Replaces all four fields: an omitted or blank field clears it. 200 with the employer, 404 `not_found`, or 400 `validation` |
+| `POST /employers/{id}/board-test` | none | Tests the configured board and returns the result below. 200, or 404 `not_found` |
+| `GET /employers/{id}/board-jobs/{externalId}/description` | | One job's description as plain text, read on demand. 200, 400 `validation` (`externalId` must be 1 to 18 digits), 404 `not_found` or `board_job_not_found`, 409 `greenhouse_not_configured`, 502 `source_unavailable` |
+
+Validation: `website` and `careerUrl` are absolute http or https URLs without a user name or password, at most 2000 characters;
+`boardId` starts with a letter or digit and holds only letters, digits, `.`, `_` and `-` (at most 100 characters in practice,
+200 stored). If both `atsType` and `boardId` are omitted and `careerUrl` is a known board URL, they are read from it. The known
+formats are exactly these:
+
+| ATS | Recognised URLs | Board id |
+| --- | --- | --- |
+| Greenhouse | `boards.greenhouse.io/{board}`, `job-boards.greenhouse.io/{board}`, `boards.greenhouse.io/embed/job_board?for={board}` (also `job_app`) | `{board}` |
+| Lever | `jobs.lever.co/{site}` | `{site}` |
+| Ashby | `jobs.ashbyhq.com/{board}` | `{board}` |
+
+Anything else (for example an employer's own site, `ats.rippling.com`, or `acme.greenhouse.io`) is kept as the career URL with no
+ATS type. Contradictions are field errors: a career URL of another ATS than `atsType` (`careerUrl`), a `boardId` that differs from
+the board in the career URL (`boardId`), a board ATS without any board id (`boardId`), `other` with a board id (`boardId`), and a
+board id without an ATS type (`atsType`). A rejected request changes nothing.
+
+Board test response (`POST /employers/{id}/board-test`):
+
+```
+{ "scanRunId", "outcome", "sourceType", "method", "errorText", "recommendedNextStep", "attempts",
+  "listingCount", "listingsRejected",
+  "sample": [ { "externalId", "title", "location", "applyUrl", "requisitionId" } ] }
+```
+
+`outcome` is `success`, `partial`, `failed`, `unsupported` or `notChecked`. `listingCount` is set only for `success` and `partial`
+(`0` is a real, empty board); for every other outcome it is `null`, never `0`, so the UI must not show "no jobs". `sample` holds at
+most 10 listings. An employer without an ATS type, or with `lever`, `ashby` or `other` before an adapter exists, answers
+`unsupported` with method `careerPage` and a next step (open the career site and add jobs manually), and no request is made. The test
+uses a 20 s timeout and at most 2 attempts, and stores one `scan_runs` row (trigger `boardTest`) and one `source_outcomes` row
+(S2.2). It creates and changes no job and no listing; importing is S2.8. The description endpoint is separate on purpose: the
+board test and the board list never fetch descriptions (S2.4 D2). Nothing is stored by it, and the text is sanitized and cut at
+50,000 characters.
 
 ## Examples
 

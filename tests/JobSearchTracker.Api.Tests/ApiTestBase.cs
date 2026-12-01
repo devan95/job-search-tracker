@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace JobSearchTracker.Api.Tests;
 
@@ -28,8 +30,17 @@ public abstract class ApiTestBase : IAsyncLifetime
     {
         _db = await TestDatabase.CreateMigratedAsync();
         _root = new WebApplicationFactory<Program>();
-        _factory = _root.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Default", _db.ConnectionString));
+        _factory = _root.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Default", _db.ConnectionString);
+            builder.ConfigureTestServices(ConfigureHostServices);
+        });
         Client = _factory.CreateClient();
+    }
+
+    /// <summary>Lets a test class replace services (for example the HTTP handler of a source adapter) before the host starts.</summary>
+    protected virtual void ConfigureHostServices(IServiceCollection services)
+    {
     }
 
     public async Task DisposeAsync()

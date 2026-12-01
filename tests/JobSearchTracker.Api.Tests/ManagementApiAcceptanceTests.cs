@@ -369,14 +369,15 @@ public class ManagementApiAcceptanceTests : ApiTestBase
     // AC5: both discovery flags may be false; no source catalog and no per-source enablement
 
     [Fact]
-    public async Task Profile_and_employer_responses_carry_no_source_enablement_or_website_fields()
+    public async Task Profile_responses_carry_no_source_enablement_and_employer_responses_only_the_S2_3_source_fields()
     {
         var candidateId = await CreateCandidateAsync();
         var employer = await PostAsync("/api/employers", new { name = "Shape Co" });
         var listId = await CreateListAsync("Shape list");
         var profile = await PostAsync("/api/search-profiles", new { candidateId, name = "Shape profile", companyListIds = new[] { listId } });
 
-        AssertFields(employer.Body, "id", "name", "normalizedName");
+        // S2.3 added the employer website, career URL, ATS type and board id; per-profile source enablement is still deferred (S2.9).
+        AssertFields(employer.Body, "id", "name", "normalizedName", "website", "careerUrl", "atsType", "boardId");
         AssertFields(
             profile.Body,
             "id",

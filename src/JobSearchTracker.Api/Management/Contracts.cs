@@ -14,10 +14,39 @@ public sealed record CandidateResponse(Guid Id, string Name)
 
 public sealed record EmployerRequest(string? Name);
 
-public sealed record EmployerResponse(Guid Id, string Name, string NormalizedName)
+/// <summary>An employer. <c>website</c>, <c>careerUrl</c>, <c>atsType</c> and <c>boardId</c> are null until set (S2.3).</summary>
+public sealed record EmployerResponse(Guid Id, string Name, string NormalizedName, string? Website, string? CareerUrl, string? AtsType, string? BoardId)
 {
-    public static EmployerResponse From(Employer e) => new(e.Id, e.Name, e.NormalizedName);
+    public static EmployerResponse From(Employer e) => new(e.Id, e.Name, e.NormalizedName, e.Website, e.CareerUrl, e.AtsType, e.BoardId);
 }
+
+/// <summary>
+/// PUT replaces all four fields: an omitted or blank field clears it. <c>atsType</c> is greenhouse, lever, ashby or other; a
+/// board id is needed for the first three. When both <c>atsType</c> and <c>boardId</c> are omitted and <c>careerUrl</c> is a known
+/// board URL, they are read from it.
+/// </summary>
+public sealed record EmployerSourceSettingsRequest(string? Website, string? CareerUrl, string? AtsType, string? BoardId);
+
+/// <summary>One job from a board test, for display only. Nothing here is imported.</summary>
+public sealed record BoardTestListing(string ExternalId, string Title, string? Location, string? ApplyUrl, string? RequisitionId);
+
+/// <summary>
+/// The truthful result of testing an employer's board. <c>listingCount</c> is set only when listings were really read
+/// (success or partial); for failed, unsupported and notChecked it is null, never 0.
+/// </summary>
+public sealed record BoardTestResponse(
+    Guid ScanRunId,
+    string Outcome,
+    string SourceType,
+    string Method,
+    string? ErrorText,
+    string? RecommendedNextStep,
+    int Attempts,
+    int? ListingCount,
+    int ListingsRejected,
+    IReadOnlyList<BoardTestListing> Sample);
+
+public sealed record JobDescriptionResponse(string ExternalId, string? Description);
 
 /// <summary>PUT replaces the list's own fields: an omitted <c>defaultWorkModes</c> is the empty set, an omitted <c>locationLabel</c> clears it.</summary>
 public sealed record CompanyListRequest(string? Name, string? LocationLabel, IReadOnlyList<string>? DefaultWorkModes);
